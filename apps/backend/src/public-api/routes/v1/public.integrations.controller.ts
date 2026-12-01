@@ -260,6 +260,16 @@ export class PublicIntegrationsController {
     return this._postsService.createPost(org.id, body, creationMethod);
   }
 
+  @Delete('/posts/:id/draft')
+  async deleteDraft(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
+    @Query('expectedUpdatedAt') expectedUpdatedAt: string
+  ) {
+    Sentry.metrics.count('public_api-request', 1);
+    return this._postsService.deleteDraft(org.id, id, expectedUpdatedAt);
+  }
+
   @Delete('/posts/:id')
   async deletePost(
     @GetOrgFromRequest() org: Organization,
