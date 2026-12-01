@@ -863,8 +863,14 @@ export class PostsService {
   }
 
   async deletePost(orgId: string, group: string) {
-    const post = await this._postRepository.deletePost(orgId, group);
+    return this.finishDelete(await this._postRepository.deletePost(orgId, group));
+  }
 
+  async deleteDraft(orgId: string, id: string, expectedUpdatedAt: string) {
+    return this.finishDelete(await this._postRepository.deleteDraft(orgId, id, expectedUpdatedAt));
+  }
+
+  private async finishDelete(post: { id: string } | null) {
     if (post?.id) {
       try {
         const workflows = this._temporalService.client
