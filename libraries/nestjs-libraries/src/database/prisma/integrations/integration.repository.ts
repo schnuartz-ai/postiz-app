@@ -171,12 +171,13 @@ export class IntegrationRepository {
     });
   }
 
-  async getPlugs(orgId: string, integrationId: string) {
+  async getPlugs(orgId: string, integrationId: string, ids?: string[]) {
     return this._plugs.model.plugs.findMany({
       where: {
         integrationId,
         organizationId: orgId,
         activated: true,
+        ...(ids ? { id: { in: ids } } : {}),
       },
       include: {
         integration: {
@@ -978,7 +979,14 @@ export class IntegrationRepository {
         select: { activated: true },
       });
     }
-    // Preserve the old API's unnamed preset while allowing named presets.
+    // Creating a duplicate named preset must not silently overwrite it.
+    if (name) {
+      return this._plugs.model.plugs.create({
+        data: { integrationId, organizationId: org, plugFunction: body.func, name, data, activated: true },
+        select: { activated: true },
+      });
+    }
+    // Preserve the old API's unnamed preset.
     return this._plugs.model.plugs.upsert({
       where: {
         organizationId: org,

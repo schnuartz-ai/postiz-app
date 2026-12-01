@@ -497,7 +497,6 @@ export class IntegrationsController {
   }
 
   @Post('/:id/plugs')
-  @CheckPolicies([AuthorizationActions.Create, Sections.CHANNEL])
   async postPlugsByIntegrationId(
     @Param('id') id: string,
     @GetOrgFromRequest() org: Organization,
@@ -507,7 +506,6 @@ export class IntegrationsController {
   }
 
   @Put('/plugs/:id/activate')
-  @CheckPolicies([AuthorizationActions.Create, Sections.CHANNEL])
   async changePlugActivation(
     @Param('id') id: string,
     @GetOrgFromRequest() org: Organization,

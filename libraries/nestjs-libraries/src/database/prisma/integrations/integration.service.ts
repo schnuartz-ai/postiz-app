@@ -750,15 +750,22 @@ export class IntegrationService {
     if (!definition) {
       throw new HttpException('Unsupported plug', HttpStatus.BAD_REQUEST);
     }
-    const { activated } = await this._integrationRepository.createOrUpdatePlug(
-      orgId,
-      integrationId,
-      body
-    );
-
-    return {
-      activated,
-    };
+    const expected = new Set<string>(definition.fields.map((field: any) => field.name));
+    if (!Array.isArray(body.fields) || body.fields.length !== expected.size ||
+        body.fields.some((field) => !field || !expected.delete(field.name) || typeof field.value !== 'string')) {
+      throw new HttpException('Invalid plug fields', HttpStatus.BAD_REQUEST);
+    }
+    try {
+      const { activated } = await this._integrationRepository.createOrUpdatePlug(
+        orgId, integrationId, body
+      );
+      return { activated };
+    } catch (error) {
+      if ((error as { code?: string })?.code === 'P2002') {
+        throw new HttpException('A preset with this name already exists', HttpStatus.CONFLICT);
+      }
+      throw error;
+    }
   }
 
   async changePlugActivation(orgId: string, plugId: string, status: boolean) {
@@ -776,8 +783,8 @@ export class IntegrationService {
     return this._integrationRepository.getPostGlobalPlugSettings(orgId, integrationId, postId);
   }
 
-  async getPlugs(orgId: string, integrationId: string) {
-    return this._integrationRepository.getPlugs(orgId, integrationId);
+  async getPlugs(orgId: string, integrationId: string, ids?: string[]) {
+    return this._integrationRepository.getPlugs(orgId, integrationId, ids);
   }
 
   async loadExisingData(

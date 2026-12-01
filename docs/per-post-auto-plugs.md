@@ -8,6 +8,6 @@ Named presets are unique per plug method and account. Existing unnamed records a
 
 ## Deployment
 
-This repository uses Prisma db push rather than a migration directory. Back up the database, run `var/docker/per-post-auto-plugs.sql` against the existing PostgreSQL database before deploying the new version, then run the normal Prisma generation/schema push and build/deploy. Do not apply a blanket accept-data-loss option. The SQL preserves all existing records and replaces the old uniqueness index transactionally. For a new empty database, normal Prisma schema creation suffices.
+This repository uses Prisma db push rather than a migration directory. Stop the old application workers, back up the database, run `var/docker/per-post-auto-plugs.sql` against the existing PostgreSQL database before deploying the new version, then run the normal Prisma generation/schema push and build/deploy. Do not apply a blanket accept-data-loss option. The SQL preserves all existing records and replaces the old uniqueness index transactionally. For a new empty database, normal Prisma schema creation suffices.
 
 Run the new Jest selection tests, backend/orchestrator/frontend builds, and test creation of two named presets, editing and disabling them, new draft default-off, edit/reopen, different selections for two accounts, and an actual delayed plug on a test account before production.

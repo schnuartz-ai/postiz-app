@@ -4,7 +4,7 @@ import { canMoveCutPost } from './calendar.cut.guard';
 import type { z } from 'zod';
 import type { reschedulePostsSchema } from './reschedule.posts.schema';
 import { planInternalPlugs, validateTextEngagements } from './internal.plug.plan';
-import { readGlobalPlugIds } from '@gitroom/helpers/utils/global.plug.selection';
+import { planGlobalPlugs, readGlobalPlugIds } from '@gitroom/helpers/utils/global.plug.selection';
 import {
   BadRequestException,
   Injectable,
@@ -848,32 +848,15 @@ export class PostsService {
     );
     const selected = readGlobalPlugIds(source?.settings);
     if (!selected.size) return [];
-    const loadAllPlugs = this._integrationManager.getAllPlugs();
-    const getPlugs = await this._integrationService.getPlugs(
-      orgId,
-      integrationId
+    const definitions = this._integrationManager.getAllPlugs()
+      .find((p) => p.identifier === providerName)?.plugs || [];
+    if (!definitions.length) return [];
+    const presets = await this._integrationService.getPlugs(
+      orgId, integrationId, [...selected]
     );
-
-    const currentPlug = loadAllPlugs.find((p) => p.identifier === providerName);
-
-    return getPlugs
-      .filter((plug) => {
-        return selected.has(plug.id) && currentPlug?.plugs?.some(
-          (p: any) => p.methodName === plug.plugFunction
-        );
-      })
-      .map((plug) => {
-        const runPlug = currentPlug?.plugs?.find(
-          (p: any) => p.methodName === plug.plugFunction
-        )!;
-        return {
-          type: 'global',
-          plugId: plug.id,
-          sourcePostId,
-          delay: runPlug.runEveryMilliseconds,
-          totalRuns: runPlug.totalRuns,
-        };
-      });
+    return planGlobalPlugs(selected, presets, definitions, {
+      organizationId: orgId, integrationId, sourcePostId,
+    });
   }
 
   async deletePost(orgId: string, group: string) {

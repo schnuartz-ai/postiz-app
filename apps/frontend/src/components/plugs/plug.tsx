@@ -287,7 +287,7 @@ export const Plug = () => {
           ),
         });
       },
-    [data]
+    [plug.providerId, plug.identifier, plug.name, modals, mutate]
   );
   if (isLoading) {
     return null;
