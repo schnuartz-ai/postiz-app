@@ -19,6 +19,7 @@ import {
   Providers,
   ShowAllProviders,
 } from '@gitroom/frontend/components/new-launch/providers/show.all.providers';
+import { useGlobalPlugDefinitions } from '@gitroom/frontend/components/new-launch/global.plugs.section';
 import { getProviderSettingsMeta } from '@gitroom/frontend/components/new-launch/providers/high.order.provider';
 import { useExistingData } from '@gitroom/frontend/components/launches/helpers/use.existing.data';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
@@ -862,6 +863,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       ];
 
   // the settings sheet links to the channel settings only when there are any
+  const plugDefinitions = useGlobalPlugDefinitions();
   const hasChannelSettings = useMemo(() => {
     const identifiers =
       current === 'global'
@@ -872,9 +874,10 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       (identifier) =>
         !!getProviderSettingsMeta(
           Providers.find((p) => p.identifier === identifier)?.component
-        )?.SettingsComponent
+        )?.SettingsComponent ||
+        plugDefinitions.some((p) => p.identifier === identifier)
     );
-  }, [current, selectedIntegrations, integrations]);
+  }, [current, selectedIntegrations, integrations, plugDefinitions]);
 
   const mediaSettingsValues = useMediaSettingsValues();
   const hasMediaSettings = mediaSettingsValues.some((p) => p.media?.length);

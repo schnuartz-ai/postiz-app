@@ -650,7 +650,10 @@ export async function postWorkflowV112({
   );
 
   // load global plugs, like repost a post if it gets to a certain number of likes
-  const globalPlugsList = (await globalPlugs(post.integration)).reduce(
+  // Keep the old activity arguments during Temporal history replay.
+  const globalPlugsList = (await (patched('per-post-global-plugs-v1')
+    ? globalPlugs(post.integration, post.id)
+    : globalPlugs(post.integration))).reduce(
     (all, current) => {
       for (let i = 1; i <= current.totalRuns; i++) {
         all.push({

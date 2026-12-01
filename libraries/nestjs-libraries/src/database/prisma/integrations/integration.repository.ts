@@ -153,6 +153,13 @@ export class IntegrationRepository {
     });
   }
 
+  getPostGlobalPlugSettings(orgId: string, integrationId: string, postId: string) {
+    return this._posts.model.post.findFirst({
+      where: { id: postId, organizationId: orgId, integrationId, parentPostId: null, deletedAt: null },
+      select: { settings: true },
+    });
+  }
+
   getPlug(plugId: string) {
     return this._plugs.model.plugs.findFirst({
       where: {
@@ -961,27 +968,25 @@ export class IntegrationRepository {
   }
 
   createOrUpdatePlug(org: string, integrationId: string, body: PlugDto) {
+    const name = (body.name || '').trim();
+    const data = JSON.stringify(body.fields);
+    if (body.id) {
+      // Editing by id must not move a preset between accounts or plug types.
+      return this._plugs.model.plugs.update({
+        where: { id: body.id, organizationId: org, integrationId, plugFunction: body.func },
+        data: { name, data },
+        select: { activated: true },
+      });
+    }
+    // Preserve the old API's unnamed preset while allowing named presets.
     return this._plugs.model.plugs.upsert({
       where: {
         organizationId: org,
-        plugFunction_integrationId: {
-          integrationId,
-          plugFunction: body.func,
-        },
+        plugFunction_integrationId_name: { integrationId, plugFunction: body.func, name },
       },
-      create: {
-        integrationId,
-        organizationId: org,
-        plugFunction: body.func,
-        data: JSON.stringify(body.fields),
-        activated: true,
-      },
-      update: {
-        data: JSON.stringify(body.fields),
-      },
-      select: {
-        activated: true,
-      },
+      create: { integrationId, organizationId: org, plugFunction: body.func, name, data, activated: true },
+      update: { data },
+      select: { activated: true },
     });
   }
 

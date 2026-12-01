@@ -24,6 +24,7 @@ import { useDefaultDelay } from '@gitroom/frontend/components/settings/default-d
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import SafeImage from '@gitroom/react/helpers/safe.image';
+import { GlobalPlugsSection, useGlobalPlugOptions } from '@gitroom/frontend/components/new-launch/global.plugs.section';
 import { useMediaSettingsValues } from '@gitroom/frontend/components/new-launch/media.settings.section';
 
 class Empty {
@@ -152,6 +153,11 @@ export const withProvider = function <T extends object>(params: {
       }
     }, [justCurrent, current, isGlobal, setTotalChars]);
 
+    const globalPlugs = useGlobalPlugOptions(
+      dummy ? undefined : props.id,
+      selectedIntegration.integration.identifier
+    );
+    const hasGlobalPlugs = globalPlugs.length > 0;
     const hasMediaSettings = useMediaSettingsValues().some(
       (p) => p.media?.length
     );
@@ -287,7 +293,7 @@ export const withProvider = function <T extends object>(params: {
           >
             {current &&
               (tab === 0 ||
-                (!SettingsComponent && !data?.internalPlugs?.length)) &&
+                (!SettingsComponent && !data?.internalPlugs?.length && !hasGlobalPlugs)) &&
               !value?.[0]?.content?.length && (
                 <div>
                   {t(
@@ -298,7 +304,7 @@ export const withProvider = function <T extends object>(params: {
               )}
             {current &&
               (tab === 0 ||
-                (!SettingsComponent && !data?.internalPlugs?.length)) &&
+                (!SettingsComponent && !data?.internalPlugs?.length && !hasGlobalPlugs)) &&
               !!value?.[0]?.content?.length &&
               (CustomPreviewComponent ? (
                 <CustomPreviewComponent
@@ -327,7 +333,7 @@ export const withProvider = function <T extends object>(params: {
                   }
                 />
               ))}
-            {(SettingsComponent || !!data?.internalPlugs?.length) &&
+            {(SettingsComponent || !!data?.internalPlugs?.length || hasGlobalPlugs) &&
               createPortal(
                 <div data-id={props.id} className={isGlobal ? 'bg-newSettings pb-[12px] px-[12px] mobile:bg-transparent mobile:px-[16px]' : 'hidden bg-newSettings px-[12px] pb-[12px] mobile:bg-transparent mobile:px-[16px]'}>
                   {isGlobal && (
@@ -355,6 +361,7 @@ export const withProvider = function <T extends object>(params: {
                     </div>
                   )}
                   {SettingsComponent && <SettingsComponent />}
+                  {hasGlobalPlugs && <GlobalPlugsSection options={globalPlugs} />}
                   {!!data?.internalPlugs?.length && !dummy && (
                     <InternalChannels plugs={data?.internalPlugs} />
                   )}
@@ -364,6 +371,7 @@ export const withProvider = function <T extends object>(params: {
               )}
             {current &&
               !SettingsComponent &&
+              !hasGlobalPlugs &&
               !hasMediaSettings &&
               createPortal(
                 <style>{`#wrapper-settings {display: none !important;} #social-empty {display: block !important;}`}</style>,

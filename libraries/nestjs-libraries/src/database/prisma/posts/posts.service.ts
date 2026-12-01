@@ -4,6 +4,7 @@ import { canMoveCutPost } from './calendar.cut.guard';
 import type { z } from 'zod';
 import type { reschedulePostsSchema } from './reschedule.posts.schema';
 import { planInternalPlugs, validateTextEngagements } from './internal.plug.plan';
+import { readGlobalPlugIds } from '@gitroom/helpers/utils/global.plug.selection';
 import {
   BadRequestException,
   Injectable,
@@ -838,8 +839,15 @@ export class PostsService {
   public async checkPlugs(
     orgId: string,
     providerName: string,
-    integrationId: string
+    integrationId: string,
+    sourcePostId?: string
   ) {
+    if (!sourcePostId) return [];
+    const source = await this._integrationService.getPostGlobalPlugSettings(
+      orgId, integrationId, sourcePostId
+    );
+    const selected = readGlobalPlugIds(source?.settings);
+    if (!selected.size) return [];
     const loadAllPlugs = this._integrationManager.getAllPlugs();
     const getPlugs = await this._integrationService.getPlugs(
       orgId,
@@ -850,7 +858,7 @@ export class PostsService {
 
     return getPlugs
       .filter((plug) => {
-        return currentPlug?.plugs?.some(
+        return selected.has(plug.id) && currentPlug?.plugs?.some(
           (p: any) => p.methodName === plug.plugFunction
         );
       })
@@ -861,6 +869,7 @@ export class PostsService {
         return {
           type: 'global',
           plugId: plug.id,
+          sourcePostId,
           delay: runPlug.runEveryMilliseconds,
           totalRuns: runPlug.totalRuns,
         };

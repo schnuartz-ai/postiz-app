@@ -618,13 +618,14 @@ model Plugs {
   id             String       @id @default(uuid())
   organizationId String
   plugFunction   String
+  name           String       @default("")
   data           String
   integrationId  String
   activated      Boolean      @default(true)
   integration    Integration  @relation(fields: [integrationId], references: [id])
   organization   Organization @relation(fields: [organizationId], references: [id])
 
-  @@unique([plugFunction, integrationId])
+  @@unique([plugFunction, integrationId, name])
   @@index([organizationId])
 }
 

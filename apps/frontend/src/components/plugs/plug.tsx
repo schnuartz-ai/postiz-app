@@ -78,9 +78,11 @@ export const PlugPop: FC<{
     integrationId: string;
     organizationId: string;
     plugFunction: string;
+    name?: string;
   };
 }> = (props) => {
   const { plug, settings, data } = props;
+  const [presetName, setPresetName] = useState(data?.name || (data ? plug.title : ''));
   const { closeAll } = useModals();
   const fetch = useFetch();
   const toaster = useToaster();
@@ -114,20 +116,29 @@ export const PlugPop: FC<{
     values,
     mode: 'all',
   });
-  const submit: SubmitHandler<any> = useCallback(async (data) => {
-    await fetch(`/integrations/${settings.providerId}/plugs`, {
+  const submit: SubmitHandler<any> = useCallback(async (values) => {
+    const name = presetName.trim();
+    if (!name) return;
+    const response = await fetch(`/integrations/${settings.providerId}/plugs`, {
       method: 'POST',
       body: JSON.stringify({
+        ...(data?.id ? { id: data.id } : {}),
+        name,
         func: plug.methodName,
-        fields: Object.keys(data).map((key) => ({
-          name: key,
-          value: data[key],
+        fields: plug.fields.map((field) => ({
+          name: field.name,
+          value: String(values[field.name] ?? ''),
         })),
       }),
     });
+    if (!response.ok) {
+      toaster.show('Could not save plug', 'warning');
+      return;
+    }
     toaster.show('Plug updated', 'success');
+    await mutate(`plugs-${settings.providerId}`);
     closeAll();
-  }, []);
+  }, [presetName, data?.id, settings.providerId, plug, fetch, toaster, closeAll]);
 
   const t = useT();
 
@@ -136,6 +147,17 @@ export const PlugPop: FC<{
       <form onSubmit={form.handleSubmit(submit)}>
         <div className="relative mx-auto">
           <div className="my-[20px]">{plug.description}</div>
+          <label className="flex flex-col gap-[6px] mb-[12px]">
+            {t('plug_preset_name', 'Preset name')}
+            <input
+              className="bg-customColor2 border border-fifth rounded-[4px] p-[10px]"
+              value={presetName}
+              onChange={(e) => setPresetName(e.target.value)}
+              placeholder="e.g. Hardware wallets"
+              maxLength={100}
+              required
+            />
+          </label>
           <div>
             {plug.fields.map((field) => (
               <div key={field.name}>
@@ -154,7 +176,7 @@ export const PlugPop: FC<{
             ))}
           </div>
           <div className="mt-[20px]">
-            <Button type="submit">{t('activate', 'Activate')}</Button>
+            <Button type="submit">{t('save', 'Save')}</Button>
           </div>
         </div>
       </form>
@@ -171,6 +193,7 @@ export const PlugItem: FC<{
     integrationId: string;
     organizationId: string;
     plugFunction: string;
+    name?: string;
   };
 }> = (props) => {
   const { plug, addPlug, data } = props;
@@ -181,7 +204,8 @@ export const PlugItem: FC<{
   const fetch = useFetch();
   const changeActivated = useCallback(
     async (status: 'on' | 'off') => {
-      await fetch(`/integrations/plugs/${data?.id}/activate`, {
+      if (!data) return;
+      const response = await fetch(`/integrations/plugs/${data.id}/activate`, {
         body: JSON.stringify({
           status: status === 'on',
         }),
@@ -190,9 +214,12 @@ export const PlugItem: FC<{
           'Content-Type': 'application/json',
         },
       });
-      setActivated(status === 'on');
+      if (response.ok) {
+        setActivated(status === 'on');
+        await mutate(`plugs-${data.integrationId}`);
+      }
     },
-    [activated]
+    [data, fetch]
   );
   return (
     <div
@@ -202,7 +229,7 @@ export const PlugItem: FC<{
     >
       <div key={plug.title} className="p-[16px] h-full flex flex-col flex-1 mobile:gap-[16px]">
         <div className="flex">
-          <div className="text-[20px] mb-[8px] flex-1">{plug.title}</div>
+          <div className="text-[20px] mb-[8px] flex-1 break-words">{data?.name || plug.title}</div>
           {!!data && (
             <div onClick={(e) => e.stopPropagation()}>
               <Slider
@@ -213,8 +240,10 @@ export const PlugItem: FC<{
             </div>
           )}
         </div>
-        <div className="flex-1">{plug.description}</div>
-        <Button>{!data ? 'Set Plug' : 'Edit Plug'}</Button>
+        <div className="flex-1">
+          {data ? <><div className="text-[12px] opacity-70">{plug.title}</div><div className="text-[12px] opacity-70">{activated ? 'Available for post selection' : 'Unavailable for posts'}</div></> : plug.description}
+        </div>
+        <Button>{!data ? 'New Plug' : 'Edit Plug'}</Button>
       </div>
     </div>
   );
@@ -236,6 +265,7 @@ export const Plug = () => {
         integrationId: string;
         organizationId: string;
         plugFunction: string;
+        name?: string;
       }) => {
         modals.openModal({
           withCloseButton: false,
@@ -264,14 +294,14 @@ export const Plug = () => {
   }
   return (
     <div className="grid grid-cols-3 tablet:grid-cols-2 mobile:!grid-cols-1 gap-[30px] mobile:gap-[16px]">
-      {plug.plugs.map((p) => (
-        <PlugItem
-          key={p.title + '-' + plug.providerId}
-          addPlug={addEditPlug(p)}
-          plug={p}
-          data={data?.find((a: any) => a.plugFunction === p.methodName)}
-        />
-      ))}
+      {plug.plugs.flatMap((p) => [
+        ...(Array.isArray(data) ? data : [])
+          .filter((a: any) => a.plugFunction === p.methodName)
+          .map((preset: any) => (
+            <PlugItem key={preset.id} addPlug={addEditPlug(p)} plug={p} data={preset} />
+          )),
+        <PlugItem key={p.methodName + '-' + plug.providerId + '-new'} addPlug={addEditPlug(p)} plug={p} />,
+      ])}
     </div>
   );
 };

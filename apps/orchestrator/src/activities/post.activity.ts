@@ -504,11 +504,12 @@ export class PostActivity {
   }
 
   @ActivityMethod()
-  async globalPlugs(integration: Integration) {
+  async globalPlugs(integration: Integration, sourcePostId?: string) {
     return this._postService.checkPlugs(
       integration.organizationId,
       integration.providerIdentifier,
-      integration.id
+      integration.id,
+      sourcePostId
     );
   }
 
@@ -577,6 +578,7 @@ export class PostActivity {
   async processPlug(data: {
     plugId: string;
     postId: string;
+    sourcePostId?: string;
     delay: number;
     totalRuns: number;
     currentRun: number;
