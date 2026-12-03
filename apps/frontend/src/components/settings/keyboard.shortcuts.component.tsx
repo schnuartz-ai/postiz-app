@@ -5,8 +5,8 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import {
   defaultShortcuts,
   readShortcut,
-  sameShortcut,
-  shortcutLabel,
+  hasShortcutConflict,
+  actionShortcutLabel,
   ShortcutAction,
   useKeyboardShortcuts,
 } from './keyboard.shortcuts';
@@ -21,6 +21,10 @@ export const KeyboardShortcuts = () => {
       description: t('shortcut_schedule_description', 'Schedule the current post and close the editor.') },
     { id: 'scheduleNext', title: t('shortcut_schedule_next', 'Schedule and compose next'),
       description: t('shortcut_schedule_next_description', 'Schedule the post and open a blank editor at the next shared posting time.') },
+    { id: 'calendarCut', title: t('shortcut_calendar_cut', 'Cut selected calendar posts'),
+      description: t('shortcut_calendar_cut_description', 'Cut the selected movable posts in the weekly calendar.') },
+    { id: 'calendarPaste', title: t('shortcut_calendar_paste', 'Paste calendar posts'),
+      description: t('shortcut_calendar_paste_description', 'Move cut posts to the selected calendar slot.') },
   ];
   return (
     <div className="flex flex-col gap-[20px]">
@@ -44,20 +48,20 @@ export const KeyboardShortcuts = () => {
               if (event.key === 'Escape') { setRecording(null); return; }
               const next = readShortcut(event.nativeEvent);
               if (!next) return;
-              const other = id === 'schedule' ? 'scheduleNext' : 'schedule';
-              if (sameShortcut(next, shortcuts[other])) {
+              const updated = { ...shortcuts, [id]: next };
+              if (hasShortcutConflict(updated)) {
                 setMessage(t('shortcut_duplicate', 'That shortcut is already assigned. Choose another.'));
                 return;
               }
-              if (!save({ ...shortcuts, [id]: next })) {
+              if (!save(updated)) {
                 setMessage(t('shortcut_save_error', 'Could not save your shortcut in this browser.'));
                 return;
               }
               setRecording(null);
               setMessage(t('settings_updated', 'Settings updated'));
             }}
-            aria-label={title + ': ' + shortcutLabel(shortcuts[id])}>
-            {recording === id ? t('shortcut_press_keys', 'Press shortcut… (Esc to cancel)') : shortcutLabel(shortcuts[id])}
+            aria-label={title + ': ' + actionShortcutLabel(id, shortcuts[id])}>
+            {recording === id ? t('shortcut_press_keys', 'Press shortcut… (Esc to cancel)') : actionShortcutLabel(id, shortcuts[id])}
           </button>
         </div>
       ))}
