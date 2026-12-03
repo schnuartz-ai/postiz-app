@@ -67,6 +67,7 @@ import {
 import { Button } from '@gitroom/react/form/button';
 import { ChevronUpIcon } from '@gitroom/frontend/components/ui/icons';
 import { CalendarBulkMenu, calendarBulkItems, BulkAction } from './calendar.bulk.menu';
+import { actionShortcutLabel, matchesAction, useKeyboardShortcuts } from '@gitroom/frontend/components/settings/keyboard.shortcuts';
 
 // Extend dayjs with necessary plugins
 extend(isSameOrAfter);
@@ -574,6 +575,7 @@ const sameSelection = (a: Set<string>, b: Set<string>) =>
   a.size === b.size && Array.from(a).every((id) => b.has(id));
 
 export const WeekView = () => {
+  const { shortcuts } = useKeyboardShortcuts();
   const { startDate, endDate, customer, selectedChannels, posts, integrations, loading, reloadCalendarView } = useCalendar();
   const fetch = useFetch();
   const toaster = useToaster();
@@ -701,10 +703,8 @@ export const WeekView = () => {
         clearCut();
         return;
       }
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey ||
-          window.getSelection()?.isCollapsed === false) return;
-      const key = event.key.toLowerCase();
-      if (key === 'x' && selected.size && !loading && !moving.current) {
+      if (window.getSelection()?.isCollapsed === false) return;
+      if (matchesAction(event, shortcuts, 'calendarCut') && selected.size && !loading && !moving.current) {
         event.preventDefault();
         if (event.repeat) return;
         const now = Date.now();
@@ -721,7 +721,7 @@ export const WeekView = () => {
         setTargetTime(null);
         setSelected(new Set());
       }
-      if (key !== 'v' || !cut.current.length) return;
+      if (!matchesAction(event, shortcuts, 'calendarPaste') || !cut.current.length) return;
       event.preventDefault();
       if (event.repeat || moving.current || loading || target.current === null) return;
       const snapshot = cut.current;
@@ -758,7 +758,7 @@ export const WeekView = () => {
     };
     window.addEventListener('keydown', keydown);
     return () => window.removeEventListener('keydown', keydown);
-  }, [selected, posts, loading, fetch, toaster, t, clearCut, reloadCalendarView]);
+  }, [selected, posts, loading, fetch, toaster, t, clearCut, reloadCalendarView, shortcuts]);
 
   useEffect(() => {
     setSelected(new Set());
@@ -939,7 +939,7 @@ export const WeekView = () => {
       <div className="flex flex-col text-textColor flex-1">
       {cutIds.size > 0 && (
         <div className="flex items-center justify-between gap-2 px-2 py-1 text-[12px]" role="status">
-          <span>{cutIds.size} {t('calendar_cut_hint', 'posts cut — select a calendar slot and press Ctrl/⌘+V')}</span>
+          <span>{cutIds.size} {t('calendar_cut_hint_custom', 'posts cut — select a calendar slot and press')} {actionShortcutLabel('calendarPaste', shortcuts.calendarPaste)}</span>
           <button type="button" className="underline" onClick={() => { if (!moving.current) clearCut(); }}>
             {t('cancel', 'Cancel')}
           </button>
