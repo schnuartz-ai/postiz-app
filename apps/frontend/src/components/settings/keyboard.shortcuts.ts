@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 
-export type ShortcutAction = 'schedule' | 'scheduleNext' | 'calendarCut' | 'calendarPaste';
+export type ShortcutAction = 'schedule' | 'scheduleNext' | 'calendarCut' | 'calendarPaste' | 'selectAccounts';
 export type Shortcut = {
   code: string;
   ctrl: boolean;
@@ -17,10 +17,11 @@ export const defaultShortcuts: ShortcutSettings = {
   scheduleNext: { code: 'Enter', ctrl: true, alt: true, shift: false, meta: false },
   calendarCut: { code: 'KeyX', ctrl: true, alt: false, shift: false, meta: false },
   calendarPaste: { code: 'KeyV', ctrl: true, alt: false, shift: false, meta: false },
+  selectAccounts: { code: 'KeyÜ', ctrl: true, alt: false, shift: false, meta: false },
 };
 
 type KeyEvent = Pick<KeyboardEvent, 'code' | 'key' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey' | 'isComposing' | 'repeat'>;
-const allowedCode = /^(Enter|Key[A-Z]|Digit[0-9])$/;
+const allowedCode = /^(Enter|Key[A-ZÜÄÖ]|Digit[0-9])$/;
 const valid = (value: any): value is Shortcut =>
   !!value && allowedCode.test(value.code) &&
   ['ctrl', 'alt', 'shift', 'meta'].every((key) => typeof value[key] === 'boolean') &&
@@ -33,7 +34,10 @@ export const sameShortcut = (a: Shortcut, b: Shortcut) =>
 export const readShortcut = (event: KeyEvent): Shortcut | null => {
   if (event.isComposing || event.repeat || event.key === 'Process') return null;
   const shortcut = {
-    code: event.code === 'NumpadEnter' ? 'Enter' : event.code,
+    // Umlauts are logical keys: on a German keyboard Ü has code BracketLeft.
+    code: /^[üäö]$/i.test(event.key)
+      ? 'Key' + event.key.toUpperCase()
+      : event.code === 'NumpadEnter' ? 'Enter' : event.code,
     ctrl: event.ctrlKey, alt: event.altKey,
     shift: event.shiftKey, meta: event.metaKey,
   };
