@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 
-export type ShortcutAction = 'schedule' | 'scheduleNext';
+export type ShortcutAction = 'schedule' | 'scheduleNext' | 'calendarCut' | 'calendarPaste';
 export type Shortcut = {
   code: string;
   ctrl: boolean;
@@ -15,6 +15,8 @@ export type ShortcutSettings = Record<ShortcutAction, Shortcut>;
 export const defaultShortcuts: ShortcutSettings = {
   schedule: { code: 'Enter', ctrl: true, alt: false, shift: false, meta: false },
   scheduleNext: { code: 'Enter', ctrl: true, alt: true, shift: false, meta: false },
+  calendarCut: { code: 'KeyX', ctrl: true, alt: false, shift: false, meta: false },
+  calendarPaste: { code: 'KeyV', ctrl: true, alt: false, shift: false, meta: false },
 };
 
 type KeyEvent = Pick<KeyboardEvent, 'code' | 'key' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey' | 'isComposing' | 'repeat'>;
@@ -51,13 +53,38 @@ export const shortcutLabel = (shortcut: Shortcut, aria = false) =>
     shortcut.shift && 'Shift', shortcut.meta && (aria ? 'Meta' : 'Cmd'),
     shortcut.code.replace(/^(Key|Digit)/, '')].filter(Boolean).join('+');
 
+// Preserve the existing Cmd+X / Cmd+V alternatives for default calendar keys.
+const alternatives = (action: ShortcutAction, shortcut: Shortcut) =>
+  (action === 'calendarCut' || action === 'calendarPaste') &&
+  sameShortcut(shortcut, defaultShortcuts[action])
+    ? [shortcut, { ...shortcut, ctrl: false, meta: true }]
+    : [shortcut];
+
+export const matchesAction = (event: KeyEvent, settings: ShortcutSettings, action: ShortcutAction) =>
+  alternatives(action, settings[action]).some((shortcut) => matchesShortcut(event, shortcut));
+
+export const actionShortcutLabel = (action: ShortcutAction, shortcut: Shortcut) =>
+  alternatives(action, shortcut).length > 1
+    ? 'Ctrl/Cmd+' + shortcut.code.replace(/^(Key|Digit)/, '')
+    : shortcutLabel(shortcut);
+
+export const hasShortcutConflict = (settings: ShortcutSettings) => {
+  const keys = Object.keys(defaultShortcuts) as ShortcutAction[];
+  return keys.some((a, i) => keys.slice(i + 1).some((b) =>
+    alternatives(a, settings[a]).some((x) =>
+      alternatives(b, settings[b]).some((y) => sameShortcut(x, y)))));
+};
+
 const storageKey = (userId?: string) => 'postiz.keyboard-shortcuts.v1.' + (userId || 'local');
 const changedEvent = 'postiz-keyboard-shortcuts-changed';
 const load = (userId?: string): ShortcutSettings => {
   try {
     const value = JSON.parse(localStorage.getItem(storageKey(userId)) || 'null');
-    if (valid(value?.schedule) && valid(value?.scheduleNext) &&
-        !sameShortcut(value.schedule, value.scheduleNext)) return value;
+    const next = Object.fromEntries(
+      (Object.keys(defaultShortcuts) as ShortcutAction[]).map((action) =>
+        [action, valid(value?.[action]) ? value[action] : defaultShortcuts[action]])
+    ) as ShortcutSettings;
+    if (!hasShortcutConflict(next)) return next;
   } catch {}
   return defaultShortcuts;
 };
