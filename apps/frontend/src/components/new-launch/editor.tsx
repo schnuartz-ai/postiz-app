@@ -147,7 +147,8 @@ const insertImages = (
 export const EditorWrapper: FC<{
   totalPosts: number;
   value: string;
-}> = () => {
+  autoFocus?: boolean;
+}> = ({ autoFocus }) => {
   const t = useT();
   const defaultDelay = useDefaultDelay();
   const {
@@ -246,7 +247,7 @@ export const EditorWrapper: FC<{
 
   // phones show one toolbar, for the post that is being edited
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  const [focusIndex, setFocusIndex] = useState<number | null>(null);
+  const [focusIndex, setFocusIndex] = useState<number | null>(autoFocus ? 0 : null);
   // without comments only the first post is shown
   const last = comments ? items.length - 1 : 0;
   const active = canEdit ? Math.min(activeIndex ?? last, last) : -1;
