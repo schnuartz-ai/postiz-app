@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import type { AccountSelectionPreset } from '@gitroom/helpers/utils/account.selection.preset';
+import { IntegrationAvatarToggle } from '@gitroom/frontend/components/new-launch/picks.socials.component';
 import { useAccountSelectionPreference, useShortcutAccounts } from './account.selection.preference';
 
 export const AccountSelectionSettings = () => {
@@ -20,15 +21,23 @@ export const AccountSelectionSettings = () => {
     return (
       <fieldset className="flex flex-col gap-[8px] min-w-0" disabled={!ready || !data || !!error}>
         <legend className="font-[600] mb-[8px]">{title}</legend>
-        {accounts.map((account) => (
-          <label key={account.id} className="flex items-center gap-[10px] cursor-pointer">
-            <input type="checkbox" checked={selected.includes(account.id)}
-              onChange={(event) => update({ ...preset, [kind]: event.target.checked
-                ? [...selected, account.id] : selected.filter((id) => id !== account.id) })} />
-            <img className="w-[28px] h-[28px] rounded-full object-cover" src={account.picture || '/no-picture.jpg'} alt="" />
-            <span className="min-w-0 break-words">{account.name} <span className="text-[12px] text-customColor18">({account.identifier}{account.customer?.name ? ' · ' + account.customer.name : ''})</span></span>
-          </label>
-        ))}
+        <div className="flex flex-wrap gap-[12px] py-[4px]">
+          {accounts.map((account) => (
+            <IntegrationAvatarToggle
+              key={account.id}
+              integration={account}
+              selected={selected.includes(account.id)}
+              disabled={!ready || !data || !!error}
+              toolTip
+              onClick={() => update({
+                ...preset,
+                [kind]: selected.includes(account.id)
+                  ? selected.filter((id) => id !== account.id)
+                  : [...selected, account.id],
+              })}
+            />
+          ))}
+        </div>
         {!!data && !accounts.length && <span className="text-[13px]">{t('shortcut_no_accounts', 'No active accounts available.')}</span>}
         {!!data && !!missing.length && (
           <div className="text-[13px]">
