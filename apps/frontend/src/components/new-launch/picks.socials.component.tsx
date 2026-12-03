@@ -28,6 +28,44 @@ const PlatformBadge: FC<{ integration: Integrations }> = ({ integration }) => {
   );
 };
 
+// The same compact account picker is used in the composer and shortcut settings.
+export const IntegrationAvatarToggle: FC<{
+  integration: Integrations;
+  selected: boolean;
+  onClick: () => void;
+  toolTip?: boolean;
+  disabled?: boolean;
+}> = ({ integration, selected, onClick, toolTip, disabled }) => {
+  const name = `${integration.name} (${integration.identifier}${integration.customer?.name ? ' · ' + integration.customer.name : ''})`;
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      aria-label={name}
+      aria-pressed={selected}
+      title={toolTip ? name : undefined}
+      onClick={onClick}
+      className={clsx(
+        'cursor-pointer border-[2px] relative rounded-full flex justify-center items-center bg-fifth filter transition-all duration-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed',
+        selected ? 'border-[#622FF6]' : 'grayscale border-transparent'
+      )}
+    >
+      <ImageWithFallback
+        fallbackSrc="/no-picture.jpg"
+        src={integration.picture || '/no-picture.jpg'}
+        className={clsx(
+          'rounded-full transition-all min-w-[42px] border-[1.5px] min-h-[42px]',
+          selected ? 'border-[#000]' : 'border-transparent'
+        )}
+        alt=""
+        width={42}
+        height={42}
+      />
+      <PlatformBadge integration={integration} />
+    </button>
+  );
+};
+
 // a channel row with a checkbox, for the phone sheets
 export const IntegrationListRow: FC<{
   integration: Integrations;
@@ -131,34 +169,14 @@ export const PicksSocialsComponent: FC<{
                   'data-tooltip-content': integration.name,
                 })}
               >
-                <div
-                  onClick={toggleIntegration(integration)}
-                  className={clsx(
-                    'cursor-pointer border-[2px] relative rounded-full flex justify-center items-center bg-fifth filter transition-all duration-500',
-                    selectedIntegrations.findIndex(
-                      (p) => p.integration.id === integration.id
-                    ) === -1
-                      ? 'grayscale border-transparent'
-                      : 'border-[#622FF6]'
+                <IntegrationAvatarToggle
+                  integration={integration}
+                  selected={selectedIntegrations.some(
+                    (p) => p.integration.id === integration.id
                   )}
-                >
-                  <ImageWithFallback
-                    fallbackSrc="/no-picture.jpg"
-                    src={integration.picture || '/no-picture.jpg'}
-                    className={clsx(
-                      'rounded-full transition-all min-w-[42px] border-[1.5px] min-h-[42px]',
-                      selectedIntegrations.findIndex(
-                        (p) => p.integration.id === integration.id
-                      ) === -1
-                        ? 'border-transparent'
-                        : 'border-[#000]'
-                    )}
-                    alt={integration.identifier}
-                    width={42}
-                    height={42}
-                  />
-                  <PlatformBadge integration={integration} />
-                </div>
+                  onClick={toggleIntegration(integration)}
+                  disabled={locked || !!exising.integration}
+                />
               </div>
             ))}
           </div>
