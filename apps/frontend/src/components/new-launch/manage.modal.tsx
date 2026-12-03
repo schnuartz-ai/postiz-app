@@ -18,6 +18,9 @@ import {
   shortcutLabel,
   useKeyboardShortcuts,
 } from '@gitroom/frontend/components/settings/keyboard.shortcuts';
+import { useAccountSelectionPreference, useShortcutAccounts } from '@gitroom/frontend/components/settings/account.selection.preference';
+import { hasPostMedia, selectPresetIds } from '@gitroom/helpers/utils/account.selection.preset';
+import { createRef } from 'react';
 import clsx from 'clsx';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { PicksSocialsComponent } from '@gitroom/frontend/components/new-launch/picks.socials.component';
@@ -88,6 +91,8 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
   const [loading, setLoading] = useState(false);
   const scheduleInFlight = useRef(false);
   const { shortcuts } = useKeyboardShortcuts();
+  const { preset: accountPreset, ready: accountPresetReady } = useAccountSelectionPreference();
+  const { data: shortcutAccounts, error: shortcutAccountsError } = useShortcutAccounts();
   const toaster = useToaster();
   const modal = useModals();
   const [showSettings, setShowSettings] = useState(false);
@@ -850,7 +855,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     }
 
     const selected = selectedIntegrations.map((p) => p.integration);
-    const allIntegrations = props.allIntegrations || integrations;
+    const allIntegrations = integrations;
     const savedDate = Math.max(date.valueOf(),
       ...selected.map((p) => (channelDates[p.id] || date).valueOf()));
     const nextDate = continueNext
@@ -896,6 +901,49 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     !dummy && !addEditSets && !existingData.integration;
   const canContinue = canUseScheduleShortcut && !customClose;
 
+  const applyAccountPreset = () => {
+    const state = useLaunchStore.getState();
+    if (loading || state.locked || scheduleInFlight.current || !accountPresetReady) return;
+    const ids = selectPresetIds(accountPreset, hasPostMedia(
+      state.global, state.internal, state.selectedIntegrations.map((p) => p.integration.id)
+    ));
+    if (!ids.length) {
+      toaster.show(t('shortcut_accounts_empty', 'Configure an account group in Keyboard shortcuts first.'), 'warning');
+      return;
+    }
+
+    // Settings are scoped to this workspace. Fetch the complete account list
+    // because a day-view slot may open the composer with only a subset.
+    if (!shortcutAccounts || shortcutAccountsError) {
+      toaster.show(t('shortcut_accounts_load_failed', 'Could not load accounts.'), 'warning');
+      return;
+    }
+    const available = shortcutAccounts.filter((p) => !p.disabled && !p.inBetweenSteps);
+    const chosen = ids.map((id) => available.find((p) => p.id === id));
+    if (chosen.some((p) => !p)) {
+      toaster.show(t('shortcut_accounts_unavailable', 'Some saved accounts are no longer available.'), 'warning');
+      return;
+    }
+    const newAccounts = available.filter((p) => ids.includes(p.id));
+    const existing = new Map(state.selectedIntegrations.map((p) => [p.integration.id, p]));
+    const all = new Map(state.integrations.map((p) => [p.id, p]));
+    for (const account of newAccounts) all.set(account.id, account);
+    // Keep settings and provider refs of accounts that remain selected; do not
+    // touch post content, media, tags, dates or customized channel content.
+    useLaunchStore.setState({
+      integrations: [...all.values()],
+      selectedIntegrations: newAccounts.map((integration) => {
+        const previous = existing.get(integration.id);
+        return previous ? { ...previous, integration } : {
+          integration, settings: {}, ref: createRef(),
+        };
+      }),
+      ...(state.current !== 'global' && !ids.includes(state.current)
+        ? { current: 'global', editor: 'normal', inlineImages: false, comments: true as const }
+        : {}),
+    });
+  };
+
   const onScheduleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (
       !canUseScheduleShortcut ||
@@ -908,13 +956,15 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       return;
     }
 
+    const chooseAccounts = matchesShortcut(event.nativeEvent, shortcuts.selectAccounts);
     const next = canContinue && matchesShortcut(event.nativeEvent, shortcuts.scheduleNext);
-    if (!next && !matchesShortcut(event.nativeEvent, shortcuts.schedule)) return;
+    if (!chooseAccounts && !next && !matchesShortcut(event.nativeEvent, shortcuts.schedule)) return;
 
     event.preventDefault();
     event.stopPropagation();
     if (!event.repeat) {
-      void scheduleCalendar(next);
+      if (chooseAccounts) applyAccountPreset();
+      else void scheduleCalendar(next);
     }
   };
 
