@@ -12,7 +12,7 @@ import React, {
 import { AddEditModal, AddEditModalProps } from '@gitroom/frontend/components/new-launch/add.edit.modal';
 import { flushSync } from 'react-dom';
 import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
-import { nextSharedSlot } from './next.shared.slot';
+import { nextSharedSlot } from '@gitroom/helpers/utils/next.shared.slot';
 import {
   matchesShortcut,
   shortcutLabel,
@@ -863,6 +863,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         // Unmount the saved composer before initializing a fresh Zustand store.
         flushSync(() => modal.closeAll());
         useLaunchStore.getState().reset();
+        useLaunchStore.setState({ repeater: undefined });
         modal.openModal({
           id: 'add-edit-modal',
           closeOnClickOutside: false,
