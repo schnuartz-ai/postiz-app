@@ -22,6 +22,7 @@ import { EditorErrorBoundary } from '@gitroom/frontend/components/new-launch/edi
 
 export interface AddEditModalProps {
   dummy?: boolean;
+  autoFocus?: boolean;
   date: dayjs.Dayjs;
   integrations: Integrations[];
   allIntegrations?: Integrations[];
