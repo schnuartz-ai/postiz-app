@@ -49,6 +49,27 @@ describe('internal engagement planning and dispatch', () => {
     expect(planInternalPlugs(source, 'org', 'root', legacy)).toMatchObject([{ integration: 'a', delay: 3600000, information: { mode: 'repost' } }]);
   });
 
+  it.each(['x', 'nostr'])('plans mixed native and quoted reposts independently for %s', async (provider) => {
+    const original = { id: 'source', providerIdentifier: provider };
+    const prefix = 'plug--' + provider + '-repost-post-users--';
+    const mixed = {
+      [prefix + 'active']: true, [prefix + 'mode']: 'quote', [prefix + 'delay']: 0,
+      [prefix + 'quoteIntegrations']: [
+        { id: 'a', quoteText: ' quote ' },
+        { id: 'b', quoteText: '', mode: 'repost' },
+        { id: 'legacy-invalid', quoteText: ' ' },
+      ],
+      [prefix + 'integrations']: [{ id: 'stale' }],
+    };
+    expect(planInternalPlugs(original, 'org', 'root', mixed).map(({integration, information}) => ({integration, information}))).toEqual([
+      { integration: 'a', information: { mode: 'quote', quoteText: 'quote' } },
+      { integration: 'b', information: { mode: 'repost' } },
+    ]);
+    expect(await validateTextEngagements(original, mixed, async (id) => ({ id, name: id, providerIdentifier: provider }))).toBe('');
+    expect(await validateTextEngagements(original, mixed, async (id) => id === 'b' ? null : ({ id, name: id, providerIdentifier: provider }))).toContain('no longer available');
+    expect(planInternalPlugs(original, 'org', 'root', { ...mixed, [prefix + 'active']: false })).toEqual([]);
+  });
+
   it('rejects a plain repost from an unavailable account at save time', async () => {
     const plain = { 'plug--x-repost-post-users--active': true, 'plug--x-repost-post-users--integrations': [{ id: 'target' }] };
     expect(await validateTextEngagements(source, plain, async (id) => ({ id, name: id, providerIdentifier: 'nostr' }))).toContain('no longer available');
