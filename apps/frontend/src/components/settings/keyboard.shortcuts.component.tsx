@@ -1,0 +1,78 @@
+'use client';
+
+import React, { useState } from 'react';
+import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import {
+  defaultShortcuts,
+  readShortcut,
+  sameShortcut,
+  shortcutLabel,
+  ShortcutAction,
+  useKeyboardShortcuts,
+} from './keyboard.shortcuts';
+
+export const KeyboardShortcuts = () => {
+  const t = useT();
+  const { shortcuts, save } = useKeyboardShortcuts();
+  const [recording, setRecording] = useState<ShortcutAction | null>(null);
+  const [message, setMessage] = useState('');
+  const actions: { id: ShortcutAction; title: string; description: string }[] = [
+    { id: 'schedule', title: t('shortcut_schedule', 'Schedule post'),
+      description: t('shortcut_schedule_description', 'Schedule the current post and close the editor.') },
+    { id: 'scheduleNext', title: t('shortcut_schedule_next', 'Schedule and compose next'),
+      description: t('shortcut_schedule_next_description', 'Schedule the post and open a blank editor at the next shared posting time.') },
+  ];
+  return (
+    <div className="flex flex-col gap-[20px]">
+      <h2 className="text-[20px] font-[600]">{t('keyboard_shortcuts', 'Keyboard shortcuts')}</h2>
+      <p className="text-[13px] text-customColor18">
+        {t('shortcut_local_preference', 'Shortcuts are saved for your user in this browser. Click a shortcut, then press a new combination with Ctrl or Cmd and a letter, number or Enter.')}
+      </p>
+      {actions.map(({ id, title, description }) => (
+        <div key={id} className="flex flex-wrap items-center justify-between gap-[12px] border border-newBorder rounded-[8px] p-[16px]">
+          <div className="flex-1 min-w-[180px]">
+            <div className="font-[600]">{title}</div>
+            <div className="text-[13px] text-customColor18">{description}</div>
+          </div>
+          <button type="button" className="bg-btnSimple border border-newBorder rounded-[8px] px-[16px] py-[10px]"
+            onClick={() => { setRecording(id); setMessage(''); }}
+            onBlur={() => setRecording(null)}
+            onKeyDown={(event) => {
+              if (recording !== id) return;
+              event.preventDefault();
+              event.stopPropagation();
+              if (event.key === 'Escape') { setRecording(null); return; }
+              const next = readShortcut(event.nativeEvent);
+              if (!next) return;
+              const other = id === 'schedule' ? 'scheduleNext' : 'schedule';
+              if (sameShortcut(next, shortcuts[other])) {
+                setMessage(t('shortcut_duplicate', 'That shortcut is already assigned. Choose another.'));
+                return;
+              }
+              if (!save({ ...shortcuts, [id]: next })) {
+                setMessage(t('shortcut_save_error', 'Could not save your shortcut in this browser.'));
+                return;
+              }
+              setRecording(null);
+              setMessage(t('settings_updated', 'Settings updated'));
+            }}
+            aria-label={title + ': ' + shortcutLabel(shortcuts[id])}>
+            {recording === id ? t('shortcut_press_keys', 'Press shortcut… (Esc to cancel)') : shortcutLabel(shortcuts[id])}
+          </button>
+        </div>
+      ))}
+      <div role="status" className="text-[13px]">{message}</div>
+      <div>
+        <button type="button" className="bg-btnSimple rounded-[8px] px-[16px] py-[10px]"
+          onClick={() => {
+            setRecording(null);
+            setMessage(save(defaultShortcuts)
+              ? t('settings_updated', 'Settings updated')
+              : t('shortcut_save_error', 'Could not save your shortcut in this browser.'));
+          }}>
+          {t('shortcut_reset', 'Reset to defaults')}
+        </button>
+      </div>
+    </div>
+  );
+};
