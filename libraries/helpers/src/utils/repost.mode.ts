@@ -47,36 +47,37 @@ export function getRepostMode(active: unknown, mode: unknown): RepostMode {
   return mode === 'quote' ? 'quote' : 'off';
 }
 
-export function getQuoteTargets(value: unknown): QuoteTarget[] {
+// One normalization pass for both comments and mixed reposts. Only explicitly
+// marked empty targets are native reposts; legacy invalid blanks stay inert.
+function normalizeTargets(value: unknown, allowNative: boolean): QuoteTarget[] {
   if (!Array.isArray(value)) return [];
   const targets = new Map<string, QuoteTarget>();
   for (const target of value) {
-    if (
-      target && typeof target.id === 'string' && target.id &&
-      typeof target.quoteText === 'string' && target.quoteText.trim()
-    ) {
+    if (!target || typeof target.id !== 'string' || !target.id ||
+        typeof target.quoteText !== 'string') continue;
+    const quoteText = target.quoteText.trim();
+    if (quoteText) {
       targets.set(target.id, {
-        id: target.id,
-        quoteText: target.quoteText.trim(),
+        id: target.id, quoteText,
         ...(typeof target.linkId === 'string' && target.linkId.length <= 512 && target.linkId ? { linkId: target.linkId } : {}),
       });
+    } else if (allowNative && target.mode === 'repost') {
+      targets.set(target.id, { id: target.id, quoteText: '', mode: 'repost' });
     }
   }
   return [...targets.values()];
 }
 
-// In quote mode, an explicitly saved empty target is a native repost. Old
-// blank/invalid quote data remains ignored; comments still require text.
+export function getQuoteTargets(value: unknown): QuoteTarget[] {
+  return normalizeTargets(value, false);
+}
+
 export function getRepostTargets(value: unknown): QuoteTarget[] {
-  if (!Array.isArray(value)) return [];
-  const targets = new Map<string, QuoteTarget>();
-  for (const target of value) {
-    const quote = getQuoteTargets([target])[0];
-    if (quote) targets.set(quote.id, quote);
-    else if (target && typeof target.id === 'string' && target.id &&
-      target.mode === 'repost' && typeof target.quoteText === 'string' && !target.quoteText.trim()) {
-      targets.set(target.id, { id: target.id, quoteText: '', mode: 'repost' });
-    }
-  }
-  return [...targets.values()];
+  return normalizeTargets(value, true);
+}
+
+export function makeRepostTarget(id: string, text: string, linkId?: string): QuoteTarget {
+  const quoteText = text.trim();
+  return quoteText ? { id, quoteText, ...(linkId ? { linkId } : {}) }
+    : { id, quoteText: '', mode: 'repost' };
 }
