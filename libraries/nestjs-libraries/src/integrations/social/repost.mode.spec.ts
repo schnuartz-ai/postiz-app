@@ -1,4 +1,4 @@
-import { getRepostMode, getQuoteTargets, getRepostTargets, isRepostPlug, isCommentPlug, quoteCharacterLimit, quoteLengthStatus, sameQuoteCustomer } from '@gitroom/helpers/utils/repost.mode';
+import { getRepostMode, getQuoteTargets, getRepostTargets, makeRepostTarget, isRepostPlug, isCommentPlug, quoteCharacterLimit, quoteLengthStatus, sameQuoteCustomer } from '@gitroom/helpers/utils/repost.mode';
 
 describe('repost settings', () => {
   it('only enables scheduled comment targets on X and Nostr', () => {
@@ -46,6 +46,8 @@ describe('repost settings', () => {
       { id: 'a', quoteText: 'quote' }, { id: 'b', quoteText: '', mode: 'repost' },
     ]);
     expect(getQuoteTargets(values)).toEqual([{ id: 'a', quoteText: 'quote' }]);
+    expect(makeRepostTarget('b', '  ', 'stale')).toEqual({ id: 'b', quoteText: '', mode: 'repost' });
+    expect(makeRepostTarget('a', ' quote ', 'linked')).toEqual({ id: 'a', quoteText: 'quote', linkId: 'linked' });
   });
 
   it('keeps independent nonblank texts and deduplicates selected accounts', () => {
