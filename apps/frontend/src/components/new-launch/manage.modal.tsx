@@ -78,6 +78,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
   const ref = useRef(null);
   const existingData = useExistingData();
   const [loading, setLoading] = useState(false);
+  const scheduleInFlight = useRef(false);
   const toaster = useToaster();
   const modal = useModals();
   const [showSettings, setShowSettings] = useState(false);
@@ -824,6 +825,53 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     ]
   );
 
+  // Share the primary action between the button and keyboard shortcut.
+  const scheduleCalendar = async () => {
+    if (
+      selectedIntegrations.length === 0 ||
+      loading ||
+      locked ||
+      scheduleInFlight.current
+    ) {
+      return;
+    }
+
+    scheduleInFlight.current = true;
+    try {
+      await schedule('schedule')();
+    } finally {
+      scheduleInFlight.current = false;
+    }
+  };
+
+  const canUseScheduleShortcut =
+    !dummy && !addEditSets && !existingData.integration;
+
+  const onScheduleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (
+      !canUseScheduleShortcut ||
+      mobileSheet ||
+      showPostNow ||
+      event.key !== 'Enter' ||
+      !event.ctrlKey ||
+      event.altKey ||
+      event.shiftKey ||
+      event.metaKey ||
+      event.nativeEvent.isComposing ||
+      !(event.target instanceof Node) ||
+      !event.currentTarget.contains(event.target)
+    ) {
+      return;
+    }
+
+    // Capture before the rich-text editor can insert a newline. Ignore held keys.
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) {
+      void scheduleCalendar();
+    }
+  };
+
   const scheduleLabel = dummy
     ? t('create_output', 'Create output')
     : !existingData?.integration
@@ -844,7 +892,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
         {
           label: scheduleLabel,
           variant: 'primary',
-          onClick: schedule('schedule'),
+          onClick: scheduleCalendar,
         },
         ...(!dummy
           ? [
@@ -907,7 +955,10 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
 
   return (
     <div className="w-full h-full flex-1 p-[40px] mobile:p-0 mobile:h-auto mobile:min-h-full flex relative">
-      <div className="flex flex-1 min-w-0 bg-newBgColorInner rounded-[20px] mobile:rounded-none flex-col">
+      <div
+        className="flex flex-1 min-w-0 bg-newBgColorInner rounded-[20px] mobile:rounded-none flex-col"
+        onKeyDownCapture={onScheduleKeyDown}
+      >
         <MobileTopBar
           onBack={askClose}
           actions={mobileActions}
@@ -1179,7 +1230,11 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
                   disabled={
                     selectedIntegrations.length === 0 || loading || locked
                   }
-                  onClick={schedule('schedule')}
+                  onClick={scheduleCalendar}
+                  aria-keyshortcuts={
+                    canUseScheduleShortcut ? 'Control+Enter' : undefined
+                  }
+                  title={canUseScheduleShortcut ? 'Ctrl+Enter' : undefined}
                   className="text-white relative min-w-[180px] btnSub disabled:cursor-not-allowed disabled:opacity-80 outline-none gap-[8px] flex justify-center items-center h-[44px] rounded-[8px] bg-[#612BD3] ps-[20px] pe-[16px]"
                 >
                   {loading && (
