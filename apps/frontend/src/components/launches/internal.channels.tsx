@@ -1,6 +1,6 @@
 import { FC, useEffect, useRef, useState } from 'react';
 import SafeImage from '@gitroom/react/helpers/safe.image';
-import { getRepostMode, getQuoteTargets, isRepostPlug, isCommentPlug, RepostMode, QuoteTarget, quoteCharacterLimit, quoteLengthStatus, sameQuoteCustomer } from '@gitroom/helpers/utils/repost.mode';
+import { getRepostMode, getQuoteTargets, getRepostTargets, isRepostPlug, isCommentPlug, RepostMode, QuoteTarget, quoteCharacterLimit, quoteLengthStatus, sameQuoteCustomer } from '@gitroom/helpers/utils/repost.mode';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 import {
   Integrations,
@@ -85,12 +85,13 @@ type LinkedQuoteOption = {
 const QuoteEditor: FC<{
   account: Integrations;
   initialText: string;
+  initialSelected: boolean;
   comment?: boolean;
   linkedAccounts: LinkedQuoteOption[];
   onSave: (text: string, selected: string[]) => void;
   onRemove: () => void;
   onClose: () => void;
-}> = ({ account, initialText, comment = false, linkedAccounts, onSave, onRemove, onClose }) => {
+}> = ({ account, initialText, initialSelected, comment = false, linkedAccounts, onSave, onRemove, onClose }) => {
   const t = useT();
   const title = comment ? t('scheduled_comment', 'Scheduled comment') : t('quote_repost', 'Quoted repost');
   const textLabel = comment ? t('comment_text', 'Comment text') : t('quote_repost_text', 'Quote text');
@@ -133,10 +134,13 @@ const QuoteEditor: FC<{
         <div className={clsx('text-end text-[12px]', !status.valid && 'text-red-400')} aria-live="polite">
           {status.count} / {status.limit} · {status.identifier === 'x' ? 'X' : 'Nostr'}
         </div>
-        {!comment && !linkedAccounts.length && !!account.customer?.id && (
+        {!comment && !text.trim() && (
+          <div className="text-[12px] opacity-70">{t('empty_quote_plain_repost', 'Save without text to create a normal repost. Remove disables this account. Linked quotes on other accounts stay unchanged.')}</div>
+        )}
+        {!comment && !!text.trim() && !linkedAccounts.length && !!account.customer?.id && (
           <div className="text-[12px] opacity-70">{t('linked_quote_no_accounts', 'No matching account on another selected original channel. Select the corresponding original X or Nostr channel to link quotes.')}</div>
         )}
-        {!!linkedAccounts.length && (
+        {!!text.trim() && !!linkedAccounts.length && (
           <div className="flex flex-col gap-[8px] border-t border-tableBorder pt-[12px]">
             <div className="font-semibold">{t('linked_quote_accounts', 'Linked accounts')}</div>
             <div className="text-[12px] opacity-70">{t('linked_quote_accounts_description', 'Share this quote text with accounts in the same customer group. The lowest character limit applies.')}</div>
@@ -155,7 +159,7 @@ const QuoteEditor: FC<{
           </div>
         )}
         <div className="flex items-center justify-end gap-[8px] flex-wrap">
-          {!!initialText && (
+          {initialSelected && (
             <button type="button" className="me-auto text-red-400" onClick={onRemove}>
               {t('remove', 'Remove')}
             </button>
@@ -165,7 +169,7 @@ const QuoteEditor: FC<{
           </button>
           <button
             type="button"
-            disabled={!text.trim() || !status.valid}
+            disabled={(comment && !text.trim()) || !status.valid}
             className="rounded-md px-[12px] py-[8px] bg-[#612BD3] text-white disabled:opacity-40"
             onClick={() => onSave(text.trim(), selected)}
           >
@@ -219,14 +223,14 @@ const Plug: FC<{
   const modeName = `plug--${plug.identifier}--mode`;
   const quoteName = `plug--${plug.identifier}--${supportsComments ? 'commentIntegrations' : 'quoteIntegrations'}`;
   const mode = getRepostMode(active, watch(modeName));
-  const quoteTargets = getQuoteTargets(watch(quoteName));
+  const quoteTargets = (supportsComments ? getQuoteTargets : getRepostTargets)(watch(quoteName));
   const [editingAccount, setEditingAccount] = useState<Integrations | null>(null);
 
   const getSourceTargets = (sourceId: string): QuoteTarget[] => {
-    if (sourceId === integration?.id) return getQuoteTargets(getValues(quoteName));
+    if (sourceId === integration?.id) return (supportsComments ? getQuoteTargets : getRepostTargets)(getValues(quoteName));
     const source = sources.find((item) => item.integration.id === sourceId);
     if (!source) return [];
-    return getQuoteTargets(source.ref?.current?.getValues()?.settings?.[`plug--${source.integration.identifier}-repost-post-users--quoteIntegrations`]);
+    return getRepostTargets(source.ref?.current?.getValues()?.settings?.[`plug--${source.integration.identifier}-repost-post-users--quoteIntegrations`]);
   };
 
   const currentTarget = quoteTargets.find((target) => target.id === editingAccount?.id);
@@ -263,7 +267,7 @@ const Plug: FC<{
     }
   }
 
-  const updateLinkedQuote = (text: string, selectedKeys: string[]) => {
+  const updateLinkedQuote = (text: string, selectedKeys: string[], remove = false) => {
     if (!editingAccount || !integration) return;
     if (supportsComments) {
       const remaining = getSourceTargets(integration.id).filter((target) => target.id !== editingAccount.id);
@@ -271,7 +275,7 @@ const Plug: FC<{
       setEditingAccount(null);
       return;
     }
-    const selected = linkedAccounts.filter((item) => !item.conflict && selectedKeys.includes(item.key));
+    const selected = text && !remove ? linkedAccounts.filter((item) => !item.conflict && selectedKeys.includes(item.key)) : [];
     const group = selected.length ? linkId || JSON.stringify([integration.id, editingAccount.id]) : undefined;
     const updates = new Map<string, QuoteTarget[]>();
     const remainingLinked = linkedAccounts.filter((item) => item.selected).length;
@@ -279,7 +283,7 @@ const Plug: FC<{
       const targets = (updates.get(sourceId) || getSourceTargets(sourceId)).filter((target) => target.id !== targetId);
       updates.set(sourceId, next ? [...targets, next] : targets);
     };
-    updateTarget(integration.id, editingAccount.id, text ? { id: editingAccount.id, quoteText: text, ...(group ? { linkId: group } : {}) } : undefined);
+    updateTarget(integration.id, editingAccount.id, remove ? undefined : text ? { id: editingAccount.id, quoteText: text, ...(group ? { linkId: group } : {}) } : { id: editingAccount.id, quoteText: '', mode: 'repost' });
     for (const option of linkedAccounts) {
       if (selected.includes(option)) {
         updateTarget(option.source.id, option.account.id, { id: option.account.id, quoteText: text, linkId: group });
@@ -431,7 +435,7 @@ const Plug: FC<{
                         <SafeImage src={account.picture || '/no-picture.jpg'} alt="" width={28} height={28} className="rounded-full" />
                         <div className="text-start min-w-0">
                           <div className="truncate">{account.name}{selected?.linkId ? ' · ' + t('quote_linked', 'Linked') : ''}</div>
-                          <div className="truncate opacity-70 max-w-[160px]">{selected?.quoteText || (supportsComments ? t('add_comment', 'Add comment') : t('add_quote', 'Add quote'))}</div>
+                          <div className="truncate opacity-70 max-w-[160px]">{selected?.quoteText || (supportsComments ? t('add_comment', 'Add comment') : selected ? t('repost', 'Repost') : t('add_quote', 'Add quote'))}</div>
                         </div>
                       </button>
                     );
@@ -443,9 +447,10 @@ const Plug: FC<{
                     account={editingAccount}
                     comment={supportsComments}
                     initialText={currentTarget?.quoteText || ''}
+                    initialSelected={!!currentTarget}
                     linkedAccounts={linkedAccounts}
                     onClose={() => setEditingAccount(null)}
-                    onRemove={() => updateLinkedQuote('', [])}
+                    onRemove={() => updateLinkedQuote('', [], true)}
                     onSave={updateLinkedQuote}
                   />
                 )}
