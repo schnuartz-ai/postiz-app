@@ -35,7 +35,7 @@ If validation fails, the result contains output.errors describing what to fix; t
         id: z
           .string()
           .describe('The "id" of the post to update its settings'),
-        engagements: engagementSchema.optional().describe('Update X/Nostr cross-account reposts, quotes or comments; omit to preserve existing engagements.'),
+        engagements: engagementSchema.optional().describe('Update X/Nostr cross-account reposts, quotes or comments; omit to preserve existing engagements. In quote mode, empty text is a native repost; nonempty text is a quote.'),
         settings: z
           .array(
             z.object({
