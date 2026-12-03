@@ -10,6 +10,7 @@ import {
   ShortcutAction,
   useKeyboardShortcuts,
 } from './keyboard.shortcuts';
+import { AccountSelectionSettings } from './account.selection.component';
 
 export const KeyboardShortcuts = () => {
   const t = useT();
@@ -21,6 +22,8 @@ export const KeyboardShortcuts = () => {
       description: t('shortcut_schedule_description', 'Schedule the current post and close the editor.') },
     { id: 'scheduleNext', title: t('shortcut_schedule_next', 'Schedule and compose next'),
       description: t('shortcut_schedule_next_description', 'Schedule the post and open a blank editor at the next shared posting time.') },
+    { id: 'selectAccounts', title: t('shortcut_select_accounts', 'Select account group'),
+      description: t('shortcut_select_accounts_description', 'Select your configured accounts for a regular or media post.') },
     { id: 'calendarCut', title: t('shortcut_calendar_cut', 'Cut selected calendar posts'),
       description: t('shortcut_calendar_cut_description', 'Cut the selected movable posts in the weekly calendar.') },
     { id: 'calendarPaste', title: t('shortcut_calendar_paste', 'Paste calendar posts'),
@@ -63,6 +66,7 @@ export const KeyboardShortcuts = () => {
             aria-label={title + ': ' + actionShortcutLabel(id, shortcuts[id])}>
             {recording === id ? t('shortcut_press_keys', 'Press shortcut… (Esc to cancel)') : actionShortcutLabel(id, shortcuts[id])}
           </button>
+          {id === 'selectAccounts' && <AccountSelectionSettings />}
         </div>
       ))}
       <div role="status" className="text-[13px]">{message}</div>
