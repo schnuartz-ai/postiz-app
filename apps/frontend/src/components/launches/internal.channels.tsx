@@ -1,6 +1,6 @@
 import { FC, useEffect, useRef, useState } from 'react';
 import SafeImage from '@gitroom/react/helpers/safe.image';
-import { getRepostMode, getQuoteTargets, getRepostTargets, isRepostPlug, isCommentPlug, RepostMode, QuoteTarget, quoteCharacterLimit, quoteLengthStatus, sameQuoteCustomer } from '@gitroom/helpers/utils/repost.mode';
+import { getRepostMode, getQuoteTargets, getRepostTargets, makeRepostTarget, isRepostPlug, isCommentPlug, RepostMode, QuoteTarget, quoteCharacterLimit, quoteLengthStatus, sameQuoteCustomer } from '@gitroom/helpers/utils/repost.mode';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 import {
   Integrations,
@@ -224,6 +224,7 @@ const Plug: FC<{
   const quoteName = `plug--${plug.identifier}--${supportsComments ? 'commentIntegrations' : 'quoteIntegrations'}`;
   const mode = getRepostMode(active, watch(modeName));
   const quoteTargets = (supportsComments ? getQuoteTargets : getRepostTargets)(watch(quoteName));
+  const targetsById = new Map(quoteTargets.map(target => [target.id, target]));
   const [editingAccount, setEditingAccount] = useState<Integrations | null>(null);
 
   const getSourceTargets = (sourceId: string): QuoteTarget[] => {
@@ -233,7 +234,7 @@ const Plug: FC<{
     return getRepostTargets(source.ref?.current?.getValues()?.settings?.[`plug--${source.integration.identifier}-repost-post-users--quoteIntegrations`]);
   };
 
-  const currentTarget = quoteTargets.find((target) => target.id === editingAccount?.id);
+  const currentTarget = editingAccount ? targetsById.get(editingAccount.id) : undefined;
   const linkId = currentTarget?.linkId;
   const linkedAccounts: LinkedQuoteOption[] = [];
   if (supportsQuotes && editingAccount && integration && editingAccount.customer?.id) {
@@ -283,10 +284,10 @@ const Plug: FC<{
       const targets = (updates.get(sourceId) || getSourceTargets(sourceId)).filter((target) => target.id !== targetId);
       updates.set(sourceId, next ? [...targets, next] : targets);
     };
-    updateTarget(integration.id, editingAccount.id, remove ? undefined : text ? { id: editingAccount.id, quoteText: text, ...(group ? { linkId: group } : {}) } : { id: editingAccount.id, quoteText: '', mode: 'repost' });
+    updateTarget(integration.id, editingAccount.id, remove ? undefined : makeRepostTarget(editingAccount.id, text, group));
     for (const option of linkedAccounts) {
       if (selected.includes(option)) {
-        updateTarget(option.source.id, option.account.id, { id: option.account.id, quoteText: text, linkId: group });
+        updateTarget(option.source.id, option.account.id, makeRepostTarget(option.account.id, text, group));
       } else if (option.selected && text) {
         // Explicitly turning the counterpart off removes only its quote.
         updateTarget(option.source.id, option.account.id);
@@ -419,7 +420,7 @@ const Plug: FC<{
               <>
                 <div className="flex flex-wrap gap-[8px]">
                   {allowedIntegrations.filter((account) => !account.inBetweenSteps && !account.disabled).map((account) => {
-                    const selected = quoteTargets.find((target) => target.id === account.id);
+                    const selected = targetsById.get(account.id);
                     return (
                       <button
                         type="button"
