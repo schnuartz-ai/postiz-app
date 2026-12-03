@@ -12,6 +12,16 @@ describe('MCP engagement settings', () => {
       'plug--x-add-comment--delay': '0',
     });
   });
+  it('maps blank quote text to an explicit native repost without allowing blank comments', () => {
+    expect(engagementSettings('x', 'root', {
+      repost: { mode: 'quote', targets: [{ id: 'a', text: 'quote' }, { id: 'b', text: '  ' }] },
+    }, -30)).toMatchObject({
+      'plug--x-repost-post-users--quoteIntegrations': [
+        { id: 'a', quoteText: 'quote' }, { id: 'b', quoteText: '', mode: 'repost' },
+      ],
+    });
+    expect(() => engagementSettings('x', 'root', { comments: { targets: [{ id: 'a', text: ' ' }] } }, -30)).toThrow();
+  });
   it('converts fixed delay to milliseconds and clears inactive targets', () => {
     expect(engagementSettings('nostr', 'root', {
       repost: { mode: 'repost', delayMinutes: 5, targets: [{ id: 'target' }] },
