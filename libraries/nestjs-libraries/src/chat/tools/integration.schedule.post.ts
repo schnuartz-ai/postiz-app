@@ -140,7 +140,7 @@ If validation fails, the result contains output.errors describing what to fix; t
                 .describe(
                   'first item is the post, every other item is the comments'
                 ),
-              engagements: engagementSchema.optional().describe('X/Nostr cross-account reposts, quoted reposts and comments. Each target is a channel ID, not a platform user ID. Delays use minutes or -30/-60; omitted uses workspace default.'),
+              engagements: engagementSchema.optional().describe('X/Nostr cross-account reposts, quoted reposts and comments. Each target is a channel ID, not a platform user ID. Delays use minutes or -30/-60; omitted uses workspace default. For mixed reposts use mode quote with explicit empty text for native reposts and nonempty text for quotes.'),
               tags: z.array(z.string()).optional().describe('Existing workspace tag IDs or exact names from listTagsTool.'),
               settings: z
                 .array(
