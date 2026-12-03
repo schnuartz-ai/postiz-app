@@ -1,4 +1,4 @@
-import { getRepostMode, getQuoteTargets, isRepostPlug, isCommentPlug, quoteLengthStatus } from '@gitroom/helpers/utils/repost.mode';
+import { getRepostMode, getQuoteTargets, getRepostTargets, isRepostPlug, isCommentPlug, quoteLengthStatus } from '@gitroom/helpers/utils/repost.mode';
 import { resolveScheduledDelay } from '@gitroom/helpers/utils/scheduled.delay';
 
 type Source = { id: string; providerIdentifier: string };
@@ -40,14 +40,15 @@ export function planInternalPlugs(source: Source, orgId: string, postId: string,
     if (comment && (trigger.active !== true || name !== `${source.providerIdentifier}-add-comment`)) continue;
     if (!repost && !comment && trigger.active === false) continue;
 
-    const targets = comment || mode === 'quote'
-      ? getQuoteTargets(comment ? trigger.commentIntegrations : trigger.quoteIntegrations)
+    const targets = comment ? getQuoteTargets(trigger.commentIntegrations)
+      : mode === 'quote' ? getRepostTargets(trigger.quoteIntegrations)
       : Array.isArray(trigger.integrations) ? trigger.integrations : [];
     const seen = new Set<string>();
     for (const target of targets) {
       if (!target || typeof target.id !== 'string' || !target.id || seen.has(target.id) ||
         ((repost || comment) && target.id === source.id)) continue;
       seen.add(target.id);
+      const targetMode = mode === 'quote' && target.mode === 'repost' ? 'repost' : mode;
       actions.push({
         type: 'internal-plug',
         post: postId,
@@ -57,7 +58,7 @@ export function planInternalPlugs(source: Source, orgId: string, postId: string,
         orgId,
         delay: resolveScheduledDelay(trigger.delay, 1, random),
         information: comment ? { comment: target.quoteText } : repost
-          ? { mode, ...(mode === 'quote' ? { quoteText: target.quoteText } : {}) }
+          ? { mode: targetMode, ...(targetMode === 'quote' ? { quoteText: target.quoteText } : {}) }
           : { ...trigger, name },
       });
     }
