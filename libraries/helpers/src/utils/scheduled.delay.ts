@@ -3,6 +3,8 @@
 export const RANDOM_30_MINUTES = -30;
 export const RANDOM_60_MINUTES = -60;
 export const DEFAULT_SCHEDULED_DELAY = RANDOM_30_MINUTES;
+// New thread replies are immediate unless a delay is explicitly selected.
+export const DEFAULT_THREAD_DELAY = 0;
 export const MINUTE_MS = 60_000;
 
 export const RANDOM_DELAY_OPTIONS = [
