@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { validateSync } from 'class-validator';
 import { DefaultDelayDto } from '@gitroom/nestjs-libraries/dtos/settings/default-delay.dto';
-import { scheduledDelayOptions, withDefaultDelay, DEFAULT_SCHEDULED_DELAY, MINUTE_MS, RANDOM_30_MINUTES, RANDOM_60_MINUTES, resolveScheduledDelay } from '@gitroom/helpers/utils/scheduled.delay';
+import { scheduledDelayOptions, withDefaultDelay, DEFAULT_SCHEDULED_DELAY, DEFAULT_THREAD_DELAY, MINUTE_MS, RANDOM_30_MINUTES, RANDOM_60_MINUTES, resolveScheduledDelay } from '@gitroom/helpers/utils/scheduled.delay';
 
 describe('scheduled delays', () => {
   it('uses the shared default and resolves both random windows at execution', () => {
@@ -10,6 +10,14 @@ describe('scheduled delays', () => {
     expect(resolveScheduledDelay(String(RANDOM_30_MINUTES), 1, () => 0.999999999)).toBe(30 * MINUTE_MS);
     expect(resolveScheduledDelay(RANDOM_60_MINUTES, MINUTE_MS, () => 0.999999999)).toBe(60 * MINUTE_MS);
   });
+  it('defaults new thread replies to immediate without changing engagement delays', () => {
+    expect(DEFAULT_THREAD_DELAY).toBe(0);
+    expect(DEFAULT_SCHEDULED_DELAY).toBe(RANDOM_30_MINUTES);
+    expect(withDefaultDelay(undefined, DEFAULT_THREAD_DELAY)).toBe(0);
+    expect(withDefaultDelay(5, DEFAULT_THREAD_DELAY)).toBe(5);
+    expect(withDefaultDelay(RANDOM_30_MINUTES, DEFAULT_THREAD_DELAY)).toBe(RANDOM_30_MINUTES);
+  });
+
   it('uses the same presets for threads and internal plugs without changing explicit delays', () => {
     expect(scheduledDelayOptions(1).map((option) => option.value)).toEqual(
       scheduledDelayOptions().map((option) => option.value < 0 ? option.value : option.value * MINUTE_MS)

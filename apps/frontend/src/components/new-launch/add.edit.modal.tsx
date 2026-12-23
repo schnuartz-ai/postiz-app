@@ -2,7 +2,7 @@
 import 'reflect-metadata';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 import dayjs from 'dayjs';
-import { FC, useContext, useEffect } from 'react';
+import { FC, useEffect } from 'react';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import { ManageModal } from '@gitroom/frontend/components/new-launch/manage.modal';
 import { Integrations } from '@gitroom/frontend/components/launches/calendar.context';
@@ -17,7 +17,7 @@ import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { Post } from '@prisma/client';
 import { DefaultDelayContext, useDefaultDelayPreference } from '@gitroom/frontend/components/settings/default-delay.context';
-import { DEFAULT_SCHEDULED_DELAY, withDefaultDelay } from '@gitroom/helpers/utils/scheduled.delay';
+import { DEFAULT_SCHEDULED_DELAY, DEFAULT_THREAD_DELAY, withDefaultDelay } from '@gitroom/helpers/utils/scheduled.delay';
 import { EditorErrorBoundary } from '@gitroom/frontend/components/new-launch/editor.error.boundary';
 
 export interface AddEditModalProps {
@@ -191,7 +191,6 @@ export const AddEditModalInnerInner: FC<AddEditModalProps> = (props) => {
 };
 
 const InitializedEditor: FC<AddEditModalProps> = (props) => {
-  const defaultDelay = useContext(DefaultDelayContext);
   const existingData = useExistingData();
   const {
     reset,
@@ -268,7 +267,7 @@ const InitializedEditor: FC<AddEditModalProps> = (props) => {
       0,
       props.onlyValues?.length
         ? props.onlyValues.map((p, index) => ({
-            delay: index === 0 ? 0 : withDefaultDelay(p.delay, defaultDelay),
+            delay: index === 0 ? 0 : withDefaultDelay(p.delay, DEFAULT_THREAD_DELAY),
             content:
               /<p[\s>]/i.test(p.content || '')
                 ? p.content
@@ -281,7 +280,7 @@ const InitializedEditor: FC<AddEditModalProps> = (props) => {
           }))
         : props.set?.posts?.length
         ? props.set.posts[0].value.map((p: any, index: number) => ({
-            delay: index === 0 ? 0 : withDefaultDelay(p.delay, defaultDelay),
+            delay: index === 0 ? 0 : withDefaultDelay(p.delay, DEFAULT_THREAD_DELAY),
             id: makeId(10),
             content:
               /<p[\s>]/i.test(p.content || '')

@@ -69,8 +69,7 @@ import {
   DelayIcon,
 } from '@gitroom/frontend/components/ui/icons';
 import { DelayComponent } from '@gitroom/frontend/components/new-launch/delay.component';
-import { useDefaultDelay } from '@gitroom/frontend/components/settings/default-delay.context';
-import { withDefaultDelay } from '@gitroom/helpers/utils/scheduled.delay';
+import { DEFAULT_THREAD_DELAY, withDefaultDelay } from '@gitroom/helpers/utils/scheduled.delay';
 
 const MAX_UPLOAD_SIZE = 1024 * 1024 * 1024; // 1 GB
 
@@ -150,7 +149,6 @@ export const EditorWrapper: FC<{
   autoFocus?: boolean;
 }> = ({ autoFocus }) => {
   const t = useT();
-  const defaultDelay = useDefaultDelay();
   const {
     setGlobalValueText,
     setInternalValueText,
@@ -257,7 +255,7 @@ export const EditorWrapper: FC<{
       const newValue = value.map((p, index) => {
         return {
           id: makeId(10),
-          delay: index === 0 ? 0 : withDefaultDelay(items?.[index]?.delay, defaultDelay),
+          delay: index === 0 ? 0 : withDefaultDelay(items?.[index]?.delay, DEFAULT_THREAD_DELAY),
           ...(items?.[index]?.media
             ? { media: items[index].media }
             : { media: [] }),
@@ -270,7 +268,7 @@ export const EditorWrapper: FC<{
 
       return setGlobalValue(newValue);
     },
-    [internal, items, current, defaultDelay, setInternalValue, setGlobalValue]
+    [internal, items, current, setInternalValue, setGlobalValue]
   );
 
   useCopilotReadable({
@@ -370,7 +368,7 @@ export const EditorWrapper: FC<{
       if (internal) {
         return addInternalValue(index, current, [
           {
-            delay: defaultDelay,
+            delay: DEFAULT_THREAD_DELAY,
             content: '',
             id: makeId(10),
             media: [],
@@ -380,14 +378,14 @@ export const EditorWrapper: FC<{
 
       return addGlobalValue(index, [
         {
-          delay: defaultDelay,
+          delay: DEFAULT_THREAD_DELAY,
           content: '',
           id: makeId(10),
           media: [],
         },
       ]);
     },
-    [current, internal, defaultDelay, addInternalValue, addGlobalValue]
+    [current, internal, addInternalValue, addGlobalValue]
   );
 
   const deletePost = useCallback(
